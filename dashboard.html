@@ -1,0 +1,58 @@
+<script type="module">
+  import { auth, db } from "../js/firebase-config.js";
+  import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-auth.js";
+  import { doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.4/firebase-firestore.js";
+
+  const $ = (s) => document.querySelector(s);
+  const toast = $("#toast");
+
+  function showToast(msg, type="success") {
+    toast.textContent = msg;
+    toast.className = `toast ${type}`;
+    setTimeout(() => toast.classList.add("hide"), 2200);
+  }
+
+  function computeEligibility({ cgpa, backlogs }) {
+    if (Number(cgpa) >= 7.0 && Number(backlogs) <= 0) return "Likely Eligible";
+    if (Number(cgpa) >= 6.0 && Number(backlogs) <= 1) return "May Be Eligible";
+    return "Not Eligible";
+  }
+
+  $("#logoutBtn").addEventListener("click", async () => {
+    await signOut(auth);
+    window.location.href = "../login.html";
+  });
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+      showToast("Please login to access dashboard.", "error");
+      window.location.href = "../login.html";
+      return;
+    }
+
+    try {
+      const snap = await getDoc(doc(db, "students", user.uid));
+      if (!snap.exists()) {
+        showToast("Student profile not found. Please register again.", "error");
+        await signOut(auth);
+        window.location.href = "../register.html";
+        return;
+      }
+
+      const data = snap.data();
+      $("#studentName").textContent = data.fullName || "Student";
+      $("#welcomeName").textContent = data.fullName || "Student";
+      $("#cgpa").textContent = (data.cgpa ?? "-");
+      $("#backlogs").textContent = (data.backlogs ?? "-");
+      $("#eligibility").textContent = computeEligibility({
+        cgpa: data.cgpa ?? 0,
+        backlogs: data.backlogs ?? 0
+      });
+
+      $("#applicationsCount").textContent = "0"; // Phase 1 placeholder
+    } catch (e) {
+      console.error(e);
+      showToast("Failed to load dashboard.", "error");
+    }
+  });
+</script>
